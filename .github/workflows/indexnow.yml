@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      WHOFUNDS_BASE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+      WHOFUNDS_BASE_URL: ${{ vars.WHOFUNDS_BASE_URL || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
