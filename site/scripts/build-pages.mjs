@@ -23,6 +23,8 @@ const BUDGET_ORG = Number(process.env.WHOFUNDS_BUDGET_ORG_MB || 300) * 1e6;
 const BUDGET_FDN = Number(process.env.WHOFUNDS_BUDGET_FDN_MB || 230) * 1e6;
 const ORG_ROWS = 20;   // funder rows rendered into a static org page ("Show all" loads the rest)
 const FDN_ROWS = 50;   // grant rows rendered into a static foundation page
+// These records also have readers arriving by name, independently of their number of funders.
+const featuredOrgEins = new Set(["471833911"]); // Bellosguardo Foundation
 process.env.WHOFUNDS_MODE = "static";
 if (!process.env.WHOFUNDS_BASE_URL) throw new Error("WHOFUNDS_BASE_URL is required (e.g. https://user.github.io/repo)");
 
@@ -77,6 +79,10 @@ for (const o of orgs) {
   const html = orgHtml(o);
   if (usedO + html.length > BUDGET_ORG) { staticSet.o.delete(o.e); break; }
   usedO += html.length;
+}
+// Add featured records after the normal selection so existing static URLs keep their pages.
+for (const org of orgs) {
+  if (featuredOrgEins.has(org.e)) staticSet.o.add(org.e);
 }
 log(`static pages: ${staticSet.f.size} foundations (${(used / 1e6).toFixed(0)} MB est.), ${staticSet.o.size} orgs (${(usedO / 1e6).toFixed(0)} MB est.)`);
 
