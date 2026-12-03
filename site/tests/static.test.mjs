@@ -14,10 +14,12 @@ const DATA = path.join(TMP, "data"), OUT = path.join(TMP, "dist");
 const gz = (p, obj) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, zlib.gzipSync(JSON.stringify(obj))); };
 const ungz = (p) => JSON.parse(zlib.gunzipSync(fs.readFileSync(p)).toString("utf8"));
 const ORG = "042931195", FDN = "043105768", SMALL = "990000001";
+const FEATURED = "471833911";
 
 before(() => {
   gz(path.join(DATA, "names.json.gz"), {
-    o: { [ORG]: ["Project Bread", "East Boston", "MA", "K30", 250000, 1], [SMALL]: ["Tiny Arts Collective", "Lowell", "MA", "A20", 500, 1] },
+    o: { [ORG]: ["Project Bread", "East Boston", "MA", "K30", 250000, 1], [SMALL]: ["Tiny Arts Collective", "Lowell", "MA", "A20", 500, 1],
+      [FEATURED]: ["Bellosguardo Foundation", "Santa Barbara", "CA", "A20", 500, 1] },
     f: { [FDN]: ["The Klarman Family Foundation", "Boston", "MA", 0, 2, 250500] },
   });
   gz(path.join(DATA, "org", "042.json.gz"), { [ORG]: { e: ORG, n: "Project Bread", bn: "", c: "East Boston", s: "MA", nt: "K30", sub: "03", t: 250000, nf: 1, nl: 1,
@@ -33,7 +35,11 @@ before(() => {
     release_rows: 2, top_received: [[ORG, "Project Bread", "MA", 250000, 1]], top_widely: [[ORG, "Project Bread", "MA", 250000, 1]],
     top_grantmakers: [[FDN, "The Klarman Family Foundation", "MA", 250500, 250500]], top_failures: [] }));
   fs.writeFileSync(path.join(DATA, "release.json"), JSON.stringify({ "whofunds_ty2023_grants.csv.gz": { sha256: "0".repeat(64), bytes: 1000 } }));
-  // A ~1-byte org budget leaves organizations without landing pages (client-rendered).
+  const sample = ungz(path.join(DATA, "org", "990.json.gz"))[SMALL];
+  gz(path.join(DATA, "org", "471.json.gz"), {
+    [FEATURED]: { ...sample, e: FEATURED, n: "Bellosguardo Foundation", c: "Santa Barbara", s: "CA" },
+  });
+  // A one-byte budget keeps ordinary organizations on the client-rendered route.
   execFileSync(process.execPath, [path.join(SITE, "scripts", "build-pages.mjs")], {
     env: { ...process.env, WHOFUNDS_DATA_DIR: DATA, WHOFUNDS_OUT: OUT, WHOFUNDS_URLS_OUT: path.join(TMP, "urls.txt"),
       WHOFUNDS_BASE_URL: "https://example.test/repo", WHOFUNDS_REPO: "owner/repo", WHOFUNDS_BUDGET_ORG_MB: "0.000001" },
@@ -80,4 +86,18 @@ test("shards carry records with the names they need; search shards find names an
   assert.ok(s.some((x) => x[1] === SMALL && x[0] === "Tiny Arts Collective"));
   const e = ungz(path.join(OUT, "s", "ein", "042.json.gz"));
   assert.equal(e[ORG][0][0], "Project Bread");
+});
+
+test("featured organizations have one crawlable URL beneath the regular budget cutoff", () => {
+  const pathName = `/repo/org/${FEATURED}/`;
+  const canonical = "https://example.test" + pathName;
+  const html = fs.readFileSync(path.join(OUT, "org", FEATURED, "index.html"), "utf8");
+  assert.ok(html.includes('rel="canonical" href="' + canonical + '"'));
+  assert.match(html, /<h1[^>]*>[^<]*Bellosguardo Foundation/);
+  assert.match(html, /The Klarman Family Foundation/);
+  const sitemap = zlib.gunzipSync(fs.readFileSync(path.join(OUT, "sitemap-1.xml.gz"))).toString();
+  assert.ok(sitemap.includes("<loc>" + canonical + "</loc>"));
+  assert.ok(!sitemap.includes("?ein=" + FEATURED));
+  assert.equal(ungz(path.join(OUT, "d", "o", "4718.json.gz"))[FEATURED].s, 1);
+  assert.ok(ungz(path.join(OUT, "s", "bel.json.gz")).some(row => row[1] === FEATURED && row[7] === 1));
 });
