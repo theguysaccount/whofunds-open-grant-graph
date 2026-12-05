@@ -157,3 +157,13 @@ test("http: share card is a PNG and pages point og:image at it", async () => {
   assert.match(html, /<meta property="og:image" content="https:\/\/example\.test\/org\/042931195\/card\.png\?v=/);
   assert.equal((await fetch(`${base}/foundation/${FDN}/card.png`)).headers.get("content-type"), "image/png");
 });
+
+test("Annenberg landing uses its own filing year and links directly to grant payments", () => {
+  const record = { ...data.getFoundation(FDN), e: "236257083", n: "The Annenberg Foundation", tp: "2024-12-31" };
+  const html = render.foundationPage(record);
+  assert.match(html, /<h1>Annenberg Foundation grants and recipients \(2024\)<\/h1>/);
+  assert.match(html, /name="description" content="Explore [^"]+reported by the Annenberg Foundation for 2024/);
+  assert.match(html, /href="#grants-paid"/);
+  assert.match(html, /id="grants-paid"/);
+  assert.doesNotMatch(render.foundationPage(data.getFoundation(FDN)), /Annenberg|href="#grants-paid"/);
+});

@@ -345,11 +345,23 @@ function totals(k) {
   return [order.reduce((s, x) => s + k[x][1], 0), order.reduce((s, x) => s + k[x][0], 0)];
 }
 
+// This filing has a dedicated reader introduction. Keep its figures tied to the data release.
+function annenbergProfile(f, paid) {
+  if (f.e !== "236257083") return null;
+  const year = f.tp?.slice(0, 4) || SITE.year;
+  return {
+    title: `Annenberg Foundation grants and recipients (${year})`,
+    description: `Explore ${money(paid)} in grants reported by the Annenberg Foundation for ${year}. See recipient names, payment amounts and application details from its Form 990-PF.`,
+    lead: `In ${esc(year)}, the Annenberg Foundation reported <strong>${money(paid)}</strong> in grants. The <a href="#grants-paid">grant ledger</a> lists individual payments, so one organization can appear more than once.`,
+  };
+}
+
 export function foundationMeta(f, N, showAll = false) {
   const [paid, lines] = totals(f.k);
-  const title = `Where ${f.n}'s grants went`;
+  const profile = annenbergProfile(f, paid);
+  const title = profile?.title ?? `Where ${f.n}'s grants went`;
   const topNames = f.g.slice(0, 5).map((g) => N.o(g[0])[0]).join(", ");
-  const description = `${f.n} (${place(f.c, f.s)}) reported ${money(paid)} in grants across ${num(lines)} lines on its ${SITE.year} Form 990-PF${topNames ? `, to recipients including ${topNames}` : ""}. Matched to recipient EINs, with sources.`;
+  const description = profile?.description ?? `${f.n} (${place(f.c, f.s)}) reported ${money(paid)} in grants across ${num(lines)} lines on its ${SITE.year} Form 990-PF${topNames ? `, to recipients including ${topNames}` : ""}. Matched to recipient EINs, with sources.`;
   const jsonLd = { "@context": "https://schema.org", "@type": "Organization", name: f.n, taxID: fmtEin(f.e), url: SITE.origin + N.href("f", f.e),
     address: { "@type": "PostalAddress", addressLocality: f.c, addressRegion: f.s, addressCountry: "US" } };
   return { title, description, jsonLd, path: N.href("f", f.e), page: "foundation", ogTitle: title, noindex: showAll,
@@ -359,7 +371,8 @@ export function foundationMeta(f, N, showAll = false) {
 export function foundationBody(f, showAll, N, opts = {}) {
   const k = f.k;
   const [paid, lines] = totals(k);
-  const title = `Where ${f.n}'s grants went`;
+  const profile = annenbergProfile(f, paid);
+  const title = profile?.title ?? `Where ${f.n}'s grants went`;
   const all0 = [
     ...f.g.map((g) => ({ r: true, amt: g[1], g })),
     ...f.u.map((u) => ({ r: false, amt: u[3], u })),
@@ -412,7 +425,7 @@ export function foundationBody(f, showAll, N, opts = {}) {
 <div class="wrap page" data-entity="foundation" data-ein="${f.e}" data-name="${esc(f.n)}">
   <p class="kicker">Private foundation · EIN ${fmtEin(f.e)}${f.c || f.s ? " · " + esc(place(f.c, f.s)) : ""} · Return for the year ending ${esc(f.tp)}</p>
   <h1>${esc(title)}</h1>
-  <p class="lede">It reported <strong>${money(paid, paid < 1e6)}</strong> in grants paid across <strong>${num(lines)} line${lines === 1 ? "" : "s"}</strong>. WHOFUNDS matched <strong>${pct(k.resolved[1], paid)}</strong> of those dollars to ${num(f.nr)} recipient organization${f.nr === 1 ? "" : "s"}.</p>
+  <p class="lede">${profile?.lead ?? `It reported <strong>${money(paid, paid < 1e6)}</strong> in grants paid across <strong>${num(lines)} line${lines === 1 ? "" : "s"}</strong>.`} WHOFUNDS matched <strong>${pct(k.resolved[1], paid)}</strong> of those dollars to ${num(f.nr)} recipient organization${f.nr === 1 ? "" : "s"}.</p>
   <div class="actions">
     <button class="btn btn-primary" data-share data-share-text="${esc(`Where ${f.n}'s grants went in tax year ${SITE.year}, every line linked to the IRS filing:`)}">Share</button>
     <a class="btn" href="${filingUrl(f.e, f.o)}" target="_blank" rel="noopener">View the 990-PF</a>
@@ -421,7 +434,7 @@ export function foundationBody(f, showAll, N, opts = {}) {
   ${scopeBar}
   ${appHtml}
   <section class="block">
-    <h2>Grants paid <span class="count">${num(f.np || all.length)} published lines</span></h2>
+    <h2${profile ? ' id="grants-paid"' : ""}>Grants paid <span class="count">${num(f.np || all.length)} published lines</span></h2>
     <div class="ledger-wrap"><table class="ledger" data-collapsible="grants">
       <thead><tr><th scope="col">Recipient</th><th scope="col" class="r">Paid</th><th scope="col">Purpose as filed</th><th scope="col">Match</th></tr></thead>
       <tbody>${rows || '<tr><td colspan="4" class="muted">No grant lines that can be shown.</td></tr>'}</tbody>
